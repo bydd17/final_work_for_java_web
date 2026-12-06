@@ -1,0 +1,56 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+### 前端 ###
+frontend/node_modules/
+frontend/dist/
+node_modules/
+npm-debug.log*
+
+### 本地运行痕迹 ###
+uploads/
+*.log
+.audit/
+*.iml
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### IntelliJ IDEA ###
+.idea/modules.xml
+.idea/jarRepositories.xml
+.idea/compiler.xml
+.idea/libraries/
+*.iws
+*.iml
+*.ipr
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Mac OS ###
+.DS_Store
+
+### IDE 工程文件（本机环境相关，不入库） ###
+.idea/
+
+### 前端构建产物（由 frontend/ 执行 vite build 生成，不入库） ###
+src/main/resources/static/

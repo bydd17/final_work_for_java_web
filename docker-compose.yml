@@ -1,0 +1,19 @@
+services:
+  homework-system:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cs-homework-system:1.0.0
+    container_name: cs-homework-system
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Asia/Shanghai
+      JAVA_OPTS: "-XX:MaxRAMPercentage=75 -Dfile.encoding=UTF-8"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/public/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s

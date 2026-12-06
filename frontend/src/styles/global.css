@@ -1,0 +1,132 @@
+:root {
+  --primary: #4f7cf5;
+  --primary-dark: #3a63d8;
+  --success: #12b886;
+  --warning: #f59f00;
+  --danger: #f03e3e;
+  --text-1: #1f2937;
+  --text-2: #4b5563;
+  --text-3: #8a94a6;
+  --line: #e9edf5;
+  --bg: #f5f7fb;
+  --radius: 14px;
+  --shadow-sm: 0 1px 2px rgba(23, 43, 77, 0.06), 0 4px 12px rgba(23, 43, 77, 0.04);
+  --shadow-md: 0 8px 28px rgba(23, 43, 77, 0.1);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app { height: 100%; margin: 0; }
+
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text-1);
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+}
+
+a { color: inherit; text-decoration: none; }
+
+.page { padding: 0; }
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.page-title { font-size: 21px; font-weight: 650; letter-spacing: .2px; margin: 0; }
+.page-sub { color: var(--text-3); font-size: 13px; margin-top: 6px; }
+
+.card {
+  background: #fff;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  padding: 18px 20px;
+}
+
+.card-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+
+.grid { display: grid; gap: 16px; }
+.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* 主次分栏：之前各视图用行内 style 写死列宽，行内样式优先级高于
+   媒体查询，窄屏下不会塌成单列，这里统一改为可响应的类 */
+.grid-dash { grid-template-columns: 1.6fr 1fr; }
+.grid-grade { grid-template-columns: 1.4fr 1fr; }
+.grid-assign { grid-template-columns: 1.5fr 1fr; }
+.grid-profile { grid-template-columns: 1fr 1.1fr; align-items: start; }
+
+.stat {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.stat-label { color: var(--text-3); font-size: 13px; }
+.stat-value { font-size: 26px; font-weight: 700; margin-top: 8px; letter-spacing: .5px; }
+.stat-foot { color: var(--text-3); font-size: 12px; margin-top: 6px; }
+.stat-icon {
+  position: absolute; right: 14px; top: 14px; width: 38px; height: 38px; border-radius: 11px;
+  display: grid; place-items: center; font-size: 19px;
+}
+
+.muted { color: var(--text-3); }
+.flex { display: flex; align-items: center; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+.gap-8 { gap: 8px; }
+.gap-12 { gap: 12px; }
+.mt-16 { margin-top: 16px; }
+.mb-12 { margin-bottom: 12px; }
+.mb-16 { margin-bottom: 16px; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tag-soft {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 9px; border-radius: 20px; font-size: 12px; line-height: 20px;
+  background: #eef2ff; color: #4560d8;
+}
+
+.code-block {
+  background: #0f172a; color: #d7e2f5; border-radius: 12px; padding: 16px;
+  font-family: "JetBrains Mono", Consolas, monospace; font-size: 13px; line-height: 1.65;
+  white-space: pre-wrap; word-break: break-word; max-height: 460px; overflow: auto;
+}
+.code-block.light { background: #f8fafc; color: #1f2937; border: 1px solid var(--line); }
+
+.el-table { --el-table-border-color: var(--line); --el-table-header-text-color: var(--text-2); }
+.el-table th.el-table__cell { background: #fafbfe !important; font-weight: 600; }
+.el-button--primary { --el-button-bg-color: var(--primary); --el-button-border-color: var(--primary); }
+.el-card { border-radius: var(--radius); }
+
+@media (max-width: 1100px) {
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .grid-dash, .grid-grade, .grid-assign, .grid-profile {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .grid-4, .grid-3, .grid-2 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+  .card { padding: 14px; }
+  .stat-value { font-size: 22px; }
+  .page-title { font-size: 18px; }
+  .page-head { align-items: flex-start; }
+  .toolbar, .filter-bar { flex-wrap: wrap; }
+}

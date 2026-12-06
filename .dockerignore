@@ -1,0 +1,25 @@
+# 构建产物
+target/
+**/target/
+dist/
+frontend/dist/
+
+# 依赖目录（镜像内重新安装）
+frontend/node_modules/
+node_modules/
+
+# 版本控制与 IDE
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+
+# 本地运行痕迹
+uploads/
+*.log
+.audit/
+
+# 文档与脚本（不影响镜像内容）
+*.md
+!README.md

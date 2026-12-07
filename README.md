@@ -66,18 +66,24 @@ cd ..
 然后启动后端：
 
 ```bash
-# Windows
+# Windows 命令提示符 cmd
 mvnw.cmd spring-boot:run
-# macOS / Linux
+
+# Windows PowerShell
+.\mvnw.cmd spring-boot:run
+
+# Git Bash / macOS / Linux
 ./mvnw spring-boot:run
 ```
 
-打开 <http://localhost:8080> 即可。（若用 Docker 部署则无需此步，镜像内会自动构建前端。）
+> Git Bash 不会在当前目录查找可执行文件，必须写 `./`；若提示 `mvnw.cmd: command not found`，就是漏了这一点。
+
+打开 <http://localhost:8080> 即可，健康检查可用 `GET /api/public/health` 验证（注意不是 `/api/health`）。（若用 Docker 部署则无需此步，镜像内会自动构建前端。）
 
 ### 2. 前后端分离开发
 
 ```bash
-# 终端一：后端
+# 终端一：后端（cmd 用 mvnw.cmd，PowerShell 用 .\mvnw.cmd，Git Bash 用 ./mvnw）
 mvnw.cmd spring-boot:run
 
 # 终端二：前端（Vite dev server，/api 已代理到 8080）
@@ -115,7 +121,7 @@ docker compose down
 ## 六、测试
 
 ```bash
-mvnw.cmd test
+./mvnw test        # cmd 用 mvnw.cmd test；PowerShell 用 .\mvnw.cmd test
 ```
 
 - `src/test/java/com/example/homework/BugRegressionTest.java`：13 个缺陷回归用例，覆盖越权、数据覆盖、空指针、参数校验、状态重置、NaN 统计等问题。

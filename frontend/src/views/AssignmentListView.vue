@@ -91,7 +91,9 @@
               <el-option label="课程项目" value="PROJECT" />
             </el-select>
           </el-form-item>
-          <el-form-item label="满分" style="width: 170px">
+          <!-- 宽度必须给足：标签占 92px，数字框两侧的步进按钮还会各吃掉约 32px，
+               170px 时输入区被压到 0 宽，"100" 在视觉上完全消失（本地实测 clientWidth=0） -->
+          <el-form-item label="满分" style="width: 240px">
             <el-input-number v-model="form.totalScore" :min="10" :max="150" style="width: 100%" />
           </el-form-item>
         </div>

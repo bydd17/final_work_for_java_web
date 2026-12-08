@@ -76,8 +76,6 @@ mvnw.cmd spring-boot:run
 ./mvnw spring-boot:run
 ```
 
-> Git Bash 不会在当前目录查找可执行文件，必须写 `./`；若提示 `mvnw.cmd: command not found`，就是漏了这一点。
-
 打开 <http://localhost:8080> 即可，健康检查可用 `GET /api/public/health` 验证（注意不是 `/api/health`）。（若用 Docker 部署则无需此步，镜像内会自动构建前端。）
 
 ### 2. 前后端分离开发

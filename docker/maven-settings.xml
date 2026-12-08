@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  容器内 Maven 镜像配置。
+  官方 Maven Central 在国内网络下经常超时（本机实测 5.8s 才拿到一个元数据，
+  aliyun 0.6s），直接导致 docker build 卡在 dependency:go-offline。
+  这里改用阿里云公共仓库；如不需要可以删掉 Dockerfile 里 COPY 这一行。
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+  <mirrors>
+    <mirror>
+      <id>aliyun-public</id>
+      <name>Aliyun Public Repository</name>
+      <url>https://maven.aliyun.com/repository/public</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

@@ -231,7 +231,7 @@ onUnmounted(() => {
 .topbar-title { font-size: 15.5px; font-weight: 650; }
 .topbar-sub { font-size: 12px; color: var(--text-3); margin-top: 3px; }
 
-.icon-btn { font-size: 19px; color: var(--text-2); cursor: pointer; padding: 8px; border-radius: 9px; }
+.icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; color: var(--text-2); cursor: pointer; padding: 0; border-radius: 10px; flex-shrink: 0; }
 .icon-btn:hover { background: #eef2fb; color: var(--primary); }
 
 .user-chip { display: flex; align-items: center; gap: 9px; cursor: pointer; padding: 5px 9px; border-radius: 11px; }

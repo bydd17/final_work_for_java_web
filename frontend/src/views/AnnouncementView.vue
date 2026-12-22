@@ -27,7 +27,7 @@
               <div class="notice-meta">{{ a.publisherName }} · {{ a.createdAt }}</div>
             </div>
           </div>
-          <div v-if="canManage" class="flex gap-8">
+          <div v-if="a.canEdit" class="flex gap-8">
             <el-button size="small" text type="primary" @click="openDialog(a)">编辑</el-button>
             <el-button size="small" text type="danger" @click="remove(a)">删除</el-button>
           </div>

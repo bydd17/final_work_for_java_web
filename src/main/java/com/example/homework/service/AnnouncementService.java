@@ -38,6 +38,9 @@ public class AnnouncementService {
                         "targetLabel", a.getTargetRole() == null ? "全站" : a.getTargetRole().label(),
                         "pinned", a.getPinned(),
                         "publisherName", a.getPublisher() == null ? "系统" : a.getPublisher().getName(),
+                        "publisherId", a.getPublisher() == null ? null : a.getPublisher().getId(),
+                        // 前端按此标记决定是否显示“编辑/删除”，与下方 save/delete 的鉴权规则保持一致
+                        "canEdit", canModify(a, current),
                         "createdAt", DtoSupport.fmt(a.getCreatedAt())))
                 .toList();
     }
@@ -52,8 +55,7 @@ public class AnnouncementService {
         }
         Announcement announcement = id == null ? new Announcement()
                 : announcementRepository.findById(id).orElseThrow(() -> new BusinessException("公告不存在"));
-        if (id != null && current.getRole() != Role.ADMIN
-                && (announcement.getPublisher() == null || !announcement.getPublisher().getId().equals(current.getId()))) {
+        if (id != null && !canModify(announcement, current)) {
             throw new BusinessException(403, "只能修改本人发布的公告");
         }
         announcement.setTitle(title.trim());
@@ -76,10 +78,19 @@ public class AnnouncementService {
         User current = UserContext.currentUser();
         Announcement announcement = announcementRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("公告不存在"));
-        if (current.getRole() != Role.ADMIN
-                && (announcement.getPublisher() == null || !announcement.getPublisher().getId().equals(current.getId()))) {
+        if (!canModify(announcement, current)) {
             throw new BusinessException(403, "只能删除本人发布的公告");
         }
         announcementRepository.delete(announcement);
+    }
+
+    /** 管理员可管理全部公告；教师只能修改、删除本人发布的公告。 */
+    private boolean canModify(Announcement announcement, User current) {
+        if (current.getRole() == Role.ADMIN) {
+            return true;
+        }
+        return current.getRole() == Role.TEACHER
+                && announcement.getPublisher() != null
+                && announcement.getPublisher().getId().equals(current.getId());
     }
 }

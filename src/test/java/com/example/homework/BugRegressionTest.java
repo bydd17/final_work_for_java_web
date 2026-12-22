@@ -366,4 +366,60 @@ class BugRegressionTest {
                     "成绩单平均分应为 0~100 的百分制，实际为 " + value);
         }
     }
+
+    @Test
+    @DisplayName("公告列表的 canEdit：教师仅本人公告为 true，管理员全部为 true")
+    void announcementListCanEditMatchesManagePermission() {
+        User zhang = user("t_zhang");
+        UserContext.set(zhang);
+        List<Map<String, Object>> teacherList = announcementService.list(false);
+        assertTrue(teacherList.stream().anyMatch(a -> String.valueOf(zhang.getId()).equals(String.valueOf(a.get("publisherId")))),
+                "测试数据中应有张明本人发布的公告");
+        assertTrue(teacherList.stream().anyMatch(a -> !String.valueOf(zhang.getId()).equals(String.valueOf(a.get("publisherId")))),
+                "测试数据中应有他人发布的公告，才能验证按钮被隐藏");
+        for (Map<String, Object> a : teacherList) {
+            boolean own = String.valueOf(zhang.getId()).equals(String.valueOf(a.get("publisherId")));
+            assertEquals(own, a.get("canEdit"), "教师仅本人发布的公告应可编辑");
+        }
+
+        UserContext.set(user("admin"));
+        List<Map<String, Object>> adminList = announcementService.list(true);
+        assertTrue(adminList.stream().anyMatch(a -> !String.valueOf(user("admin").getId()).equals(String.valueOf(a.get("publisherId")))),
+                "管理员应能看到他人发布的公告");
+        assertTrue(adminList.stream().allMatch(a -> Boolean.TRUE.equals(a.get("canEdit"))),
+                "管理员应可管理全部公告");
+    }
+
+    @Test
+    @DisplayName("教师不得编辑、删除他人公告，管理员可以管理他人公告")
+    void teacherCannotModifyOthersAnnouncementButAdminCan() {
+        User zhang = user("t_zhang");
+        UserContext.set(zhang);
+        List<Map<String, Object>> teacherList = announcementService.list(false);
+        Map<String, Object> other = teacherList.stream()
+                .filter(a -> !String.valueOf(zhang.getId()).equals(String.valueOf(a.get("publisherId"))))
+                .findFirst().orElseThrow();
+        Long otherId = ((Number) other.get("id")).longValue();
+        Map<String, Object> body = new HashMap<>();
+        body.put("title", other.get("title"));
+        body.put("content", other.get("content"));
+        body.put("targetRole", other.get("targetRole"));
+        body.put("pinned", other.get("pinned"));
+
+        BusinessException update = assertThrows(BusinessException.class,
+                () -> announcementService.save(otherId, body));
+        assertEquals(403, update.getCode());
+        BusinessException delete = assertThrows(BusinessException.class,
+                () -> announcementService.delete(otherId));
+        assertEquals(403, delete.getCode());
+        assertTrue(announcementService.list(false).stream()
+                        .anyMatch(a -> otherId.equals(((Number) a.get("id")).longValue())),
+                "被拒绝的删除不应真的删掉公告");
+
+        UserContext.set(user("admin"));
+        assertDoesNotThrow(() -> announcementService.delete(otherId));
+        assertTrue(announcementService.list(true).stream()
+                .noneMatch(a -> otherId.equals(((Number) a.get("id")).longValue())),
+                "管理员应能删除他人公告");
+    }
 }

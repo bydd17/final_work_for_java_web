@@ -122,10 +122,21 @@ docker compose down
 ./mvnw test        # cmd 用 mvnw.cmd test；PowerShell 用 .\mvnw.cmd test
 ```
 
-- `src/test/java/com/example/homework/BugRegressionTest.java`：13 个缺陷回归用例，覆盖越权、数据覆盖、空指针、参数校验、状态重置、NaN 统计等问题。
+- `src/test/java/com/example/homework/BugRegressionTest.java`：15 个缺陷回归用例，覆盖越权、数据覆盖、空指针、参数校验、状态重置、NaN 统计等问题。
 - `src/test/java/com/example/homework/ProfileLazyInitTest.java`：复现「拦截器在事务外加载实体」的真实链路，保证个人中心不因延迟加载报错。
+- 共 16 个自动化测试，全部通过。
 
-## 七、接口约定
+## 七、数据库建表与测试数据脚本
+
+源码包内 `sql/` 目录提供数据库初始化脚本：
+
+- `sql/schema.sql`：11 张业务表的建表语句（含外键、索引）；
+- `sql/data.sql`：由 DataSeeder 实际种子库导出的测试数据，共 1,615 行（5 个专业、10 个班级、130 个用户、13 门课程、26 个教学班、91 个作业、933 条提交记录、32 条讨论、7 条公告、56 条通知）；
+- `sql/README.md`：导入说明。
+
+应用默认启动时会由 Hibernate `create-drop` + DataSeeder 自动建表并写入种子数据，无需手动执行这两个脚本；它们用于提交验收或在空的 H2 库中复现数据（H2 2.5.x 语法）。
+
+## 八、接口约定
 
 所有接口统一前缀 `/api`，统一响应体：
 
@@ -137,13 +148,14 @@ docker compose down
 - 鉴权头：`Authorization: Bearer <token>`，令牌为 `base64url(userId:role:expireAt)` + HMAC-SHA256 签名，默认 12 小时有效。
 - 角色控制由 `@RequireRole` 注解在拦截器中统一校验，服务层再做数据归属校验（避免越权读写他人数据）。
 
-## 八、目录结构
+## 九、目录结构
 
 ```
 .
 ├── Dockerfile                  # 三阶段构建
 ├── docker-compose.yml
 ├── pom.xml
+├── sql/                        # 建表与测试数据 SQL 脚本
 ├── frontend/                   # Vue 3 源码
 │   ├── src/api                 # axios 封装与接口定义
 │   ├── src/views               # 14 个业务视图
@@ -163,7 +175,7 @@ docker compose down
         └── static              # 前端构建产物（由 vite build 生成）
 ```
 
-## 九、已知限制
+## 十、已知限制
 
 - H2 内存库 + `ddl-auto: create-drop`，仅适合演示，不适合生产。
 - 口令为加盐 SHA-256（非 BCrypt），令牌不可吊销。

@@ -63,7 +63,7 @@
         </div>
 
         <div class="flex gap-12">
-          <el-badge :value="unread" :hidden="!unread" class="bell">
+          <el-badge :value="store.unread" :hidden="!store.unread" class="bell">
             <el-icon class="icon-btn" @click="router.push('/notifications')"><Bell /></el-icon>
           </el-badge>
           <el-dropdown trigger="click" @command="onCommand">
@@ -109,7 +109,6 @@ const router = useRouter()
 const collapsed = ref(false)
 const drawer = ref(false)
 const isMobile = ref(window.innerWidth < 900)
-const unread = ref(0)
 
 const allMenus = [
   { label: '工作台', path: '/', icon: 'Odometer', roles: ['ADMIN', 'TEACHER', 'STUDENT'] },
@@ -144,9 +143,9 @@ function isActive(path) {
 
 async function loadUnread() {
   try {
-    unread.value = await notificationApi.unreadCount()
+    store.setUnread(await notificationApi.unreadCount())
   } catch (e) {
-    unread.value = 0
+    store.setUnread(0)
   }
 }
 

@@ -3,9 +3,9 @@
     <div class="page-head">
       <div>
         <h2 class="page-title">消息中心</h2>
-        <div class="page-sub">共 {{ list.length }} 条消息，未读 {{ unread }} 条</div>
+        <div class="page-sub">共 {{ list.length }} 条消息，未读 {{ store.unread }} 条</div>
       </div>
-      <el-button :disabled="!unread" :icon="Check" @click="readAll">全部标为已读</el-button>
+      <el-button :disabled="!store.unread" :icon="Check" @click="readAll">全部标为已读</el-button>
     </div>
 
     <div class="card" style="padding: 4px">
@@ -42,7 +42,6 @@ import { useUserStore } from '../stores/user'
 const router = useRouter()
 const store = useUserStore()
 const list = ref([])
-const unread = ref(0)
 
 function typeIcon(type) {
   return { ASSIGNMENT: '文', GRADE: '评', COURSE: '课', SYSTEM: '系' }[type] || '通'
@@ -51,7 +50,6 @@ function typeIcon(type) {
 async function load() {
   const res = await notificationApi.list()
   list.value = res.items || []
-  unread.value = res.unread || 0
   store.setUnread(res.unread || 0)
 }
 
@@ -59,8 +57,7 @@ async function open(n) {
   if (!n.read) {
     await notificationApi.read(n.id)
     n.read = true
-    unread.value = Math.max(0, unread.value - 1)
-    store.setUnread(unread.value)
+    store.setUnread(Math.max(0, store.unread - 1))
   }
   if (n.link) router.push(n.link)
 }
@@ -68,7 +65,6 @@ async function open(n) {
 async function readAll() {
   await notificationApi.readAll()
   list.value.forEach((n) => (n.read = true))
-  unread.value = 0
   store.setUnread(0)
 }
 

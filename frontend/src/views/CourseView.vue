@@ -44,7 +44,7 @@
           <el-form-item label="课程代码" required style="flex: 1">
             <el-input v-model="form.code" placeholder="如 CS101" />
           </el-form-item>
-          <el-form-item label="学分" style="width: 140px">
+          <el-form-item label="学分" style="width: 240px">
             <el-input-number v-model="form.credit" :min="0.5" :max="10" :step="0.5" style="width: 100%" />
           </el-form-item>
         </div>

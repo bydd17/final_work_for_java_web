@@ -54,6 +54,18 @@ public class Assignment {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    /** 编程题初始代码模板 */
+    @Lob
+    @Column(columnDefinition = "CLOB")
+    private String starterCode;
+
+    /** 默认编程语言（java / python） */
+    @Column(length = 32)
+    private String defaultLanguage = "java";
+
+    /** 课后习题提交后是否公布参考答案与解析 */
+    private Boolean showAnswerAfterSubmit = true;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getTitle() { return title; }
@@ -80,4 +92,10 @@ public class Assignment {
     public void setStatus(AssignmentStatus status) { this.status = status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public String getStarterCode() { return starterCode; }
+    public void setStarterCode(String starterCode) { this.starterCode = starterCode; }
+    public String getDefaultLanguage() { return defaultLanguage; }
+    public void setDefaultLanguage(String defaultLanguage) { this.defaultLanguage = defaultLanguage; }
+    public Boolean getShowAnswerAfterSubmit() { return showAnswerAfterSubmit; }
+    public void setShowAnswerAfterSubmit(Boolean showAnswerAfterSubmit) { this.showAnswerAfterSubmit = showAnswerAfterSubmit; }
 }

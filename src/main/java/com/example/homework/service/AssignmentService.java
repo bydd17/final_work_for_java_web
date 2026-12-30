@@ -8,13 +8,12 @@ import com.example.homework.repository.*;
 import com.example.homework.security.UserContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Service
 public class AssignmentService {
@@ -25,19 +24,34 @@ public class AssignmentService {
     private final SubmissionRepository submissionRepository;
     private final DiscussionRepository discussionRepository;
     private final NotificationService notificationService;
+    private final TestCaseRepository testCaseRepository;
+    private final AssignmentQuestionRepository questionRepository;
+    private final CodeJudgeService codeJudgeService;
+    private final ObjectiveGradeService objectiveGradeService;
+    private final ObjectMapper objectMapper;
 
     public AssignmentService(AssignmentRepository assignmentRepository,
                              TeachingClassRepository teachingClassRepository,
                              EnrollmentRepository enrollmentRepository,
                              SubmissionRepository submissionRepository,
                              DiscussionRepository discussionRepository,
-                             NotificationService notificationService) {
+                             NotificationService notificationService,
+                             TestCaseRepository testCaseRepository,
+                             AssignmentQuestionRepository questionRepository,
+                             CodeJudgeService codeJudgeService,
+                             ObjectiveGradeService objectiveGradeService,
+                             ObjectMapper objectMapper) {
         this.assignmentRepository = assignmentRepository;
         this.teachingClassRepository = teachingClassRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.submissionRepository = submissionRepository;
         this.discussionRepository = discussionRepository;
         this.notificationService = notificationService;
+        this.testCaseRepository = testCaseRepository;
+        this.questionRepository = questionRepository;
+        this.codeJudgeService = codeJudgeService;
+        this.objectiveGradeService = objectiveGradeService;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +70,6 @@ public class AssignmentService {
                 .filter(a -> status == null || status.isBlank() || a.getStatus().name().equalsIgnoreCase(status))
                 .filter(a -> type == null || type.isBlank() || a.getType().name().equalsIgnoreCase(type))
                 .filter(a -> keyword == null || keyword.isBlank() || a.getTitle().contains(keyword))
-                // 截止时间倒序；reversed() 会把 nullsLast 一起翻成 nullsFirst，必须显式指定
                 .sorted(Comparator.comparing(Assignment::getDeadline,
                         Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(a -> toMap(a, current))
@@ -80,6 +93,8 @@ public class AssignmentService {
         long submitted = submissionRepository.countByAssignmentId(a.getId());
         long graded = submissionRepository.countByAssignmentIdAndStatus(a.getId(), SubmissionStatus.GRADED);
         boolean expired = a.getDeadline() != null && a.getDeadline().isBefore(LocalDateTime.now());
+        int testCaseCount = testCaseRepository.findByAssignmentIdOrderBySortOrderAscIdAsc(a.getId()).size();
+        int questionCount = questionRepository.findByAssignmentIdOrderBySortOrderAscIdAsc(a.getId()).size();
 
         Map<String, Object> map = DtoSupport.map(
                 "id", a.getId(),
@@ -90,6 +105,11 @@ public class AssignmentService {
                 "typeLabel", a.getType().label(),
                 "totalScore", a.getTotalScore(),
                 "allowLate", a.getAllowLate(),
+                "starterCode", a.getStarterCode(),
+                "defaultLanguage", a.getDefaultLanguage() == null ? "java" : a.getDefaultLanguage(),
+                "showAnswerAfterSubmit", !Boolean.FALSE.equals(a.getShowAnswerAfterSubmit()),
+                "testCaseCount", testCaseCount,
+                "questionCount", questionCount,
                 "publishTime", DtoSupport.fmt(a.getPublishTime()),
                 "deadline", DtoSupport.fmt(a.getDeadline()),
                 "status", a.getStatus().name(),
@@ -138,19 +158,65 @@ public class AssignmentService {
                 .mapToDouble(Submission::getScore).max().orElse(0);
         map.put("averageScore", Math.round(avg * 10) / 10.0);
         map.put("maxScore", max);
+
+        Submission mySub = current.getRole() == Role.STUDENT
+                ? submissionRepository.findByAssignmentIdAndStudentId(id, current.getId()).orElse(null)
+                : null;
+
+        // 编程题测试用例（学生端仅返回公开样例，教师/管理员返回全部）
+        List<TestCase> allCases = testCaseRepository.findByAssignmentIdOrderBySortOrderAscIdAsc(id);
+        List<Map<String, Object>> caseDtos = allCases.stream()
+                .filter(c -> current.getRole() != Role.STUDENT || Boolean.TRUE.equals(c.getSample()))
+                .map(c -> DtoSupport.map(
+                        "id", c.getId(),
+                        "sortOrder", c.getSortOrder(),
+                        "inputData", c.getInputData() == null ? "" : c.getInputData(),
+                        "expectedOutput", c.getExpectedOutput() == null ? "" : c.getExpectedOutput(),
+                        "scoreWeight", c.getScoreWeight(),
+                        "sample", Boolean.TRUE.equals(c.getSample()),
+                        "timeLimitMs", c.getTimeLimitMs()))
+                .toList();
+        map.put("testCases", caseDtos);
+
+        // 课后习题题目列表（学生提交前隐藏标准答案与解析）
+        boolean revealAnswer = current.getRole() != Role.STUDENT
+                || (mySub != null && !Boolean.FALSE.equals(assignment.getShowAnswerAfterSubmit()));
+        List<AssignmentQuestion> questions = questionRepository.findByAssignmentIdOrderBySortOrderAscIdAsc(id);
+        List<Map<String, Object>> questionDtos = questions.stream().map(q -> {
+            Map<String, Object> qm = DtoSupport.map(
+                    "id", q.getId(),
+                    "sortOrder", q.getSortOrder(),
+                    "type", q.getType().name(),
+                    "typeLabel", q.getType().label(),
+                    "stem", q.getStem(),
+                    "options", parseOptions(q.getOptionsJson()),
+                    "score", q.getScore());
+            if (revealAnswer) {
+                qm.put("correctAnswer", q.getCorrectAnswer() == null ? "" : q.getCorrectAnswer());
+                qm.put("explanation", q.getExplanation() == null ? "" : q.getExplanation());
+            }
+            return qm;
+        }).toList();
+        map.put("questions", questionDtos);
+
         if (current.getRole() == Role.STUDENT) {
-            Submission sub = submissionRepository.findByAssignmentIdAndStudentId(id, current.getId()).orElse(null);
-            map.put("mySubmission", sub == null ? null : Map.of(
-                    "id", sub.getId(),
-                    "content", sub.getContent() == null ? "" : sub.getContent(),
-                    "codeLanguage", sub.getCodeLanguage() == null ? "" : sub.getCodeLanguage(),
-                    "fileName", sub.getFileName() == null ? "" : sub.getFileName(),
-                    "submitTime", sub.getSubmitTime() == null ? "" : DtoSupport.fmt(sub.getSubmitTime()),
-                    "status", sub.getStatus().name(),
-                    "score", sub.getScore() == null ? -1 : sub.getScore(),
-                    "comment", sub.getComment() == null ? "" : sub.getComment(),
-                    "submitCount", sub.getSubmitCount() == null ? 1 : sub.getSubmitCount(),
-                    "late", Boolean.TRUE.equals(sub.getLate())));
+            map.put("mySubmission", mySub == null ? null : DtoSupport.map(
+                    "id", mySub.getId(),
+                    "content", mySub.getContent() == null ? "" : mySub.getContent(),
+                    "codeLanguage", mySub.getCodeLanguage() == null ? "" : mySub.getCodeLanguage(),
+                    "fileName", mySub.getFileName() == null ? "" : mySub.getFileName(),
+                    "filePath", mySub.getFilePath() == null ? "" : mySub.getFilePath(),
+                    "submitTime", mySub.getSubmitTime() == null ? "" : DtoSupport.fmt(mySub.getSubmitTime()),
+                    "status", mySub.getStatus().name(),
+                    "score", mySub.getScore() == null ? -1 : mySub.getScore(),
+                    "comment", mySub.getComment() == null ? "" : mySub.getComment(),
+                    "submitCount", mySub.getSubmitCount() == null ? 1 : mySub.getSubmitCount(),
+                    "late", Boolean.TRUE.equals(mySub.getLate()),
+                    "judgeStatus", mySub.getJudgeStatus(),
+                    "passedCases", mySub.getPassedCases(),
+                    "totalCases", mySub.getTotalCases(),
+                    "autoScore", mySub.getAutoScore(),
+                    "judgeDetail", parseJsonList(mySub.getJudgeDetail())));
         }
         return map;
     }
@@ -224,13 +290,21 @@ public class AssignmentService {
                 throw new BusinessException("作业满分应为数字：" + totalScore);
             }
         }
-        // 满分为 0 会让百分比计算出现 0/0，必须拦在入口
         if (!(parsedTotal > 0)) {
             throw new BusinessException("作业满分必须大于 0");
         }
         assignment.setTotalScore(parsedTotal);
         Object allowLate = body.get("allowLate");
         assignment.setAllowLate(allowLate == null || Boolean.parseBoolean(String.valueOf(allowLate)));
+        if (body.containsKey("starterCode")) {
+            assignment.setStarterCode((String) body.get("starterCode"));
+        }
+        if (body.containsKey("defaultLanguage") && body.get("defaultLanguage") != null) {
+            assignment.setDefaultLanguage(String.valueOf(body.get("defaultLanguage")));
+        }
+        if (body.containsKey("showAnswerAfterSubmit") && body.get("showAnswerAfterSubmit") != null) {
+            assignment.setShowAnswerAfterSubmit(Boolean.parseBoolean(String.valueOf(body.get("showAnswerAfterSubmit"))));
+        }
         Object deadline = body.get("deadline");
         if (deadline == null || String.valueOf(deadline).isBlank()) {
             throw new BusinessException("请设置截止时间");
@@ -240,7 +314,185 @@ public class AssignmentService {
             assignment.setPublishTime(LocalDateTime.now());
         }
         assignmentRepository.save(assignment);
+
+        if (body.get("testCases") instanceof List<?> rawCases) {
+            saveTestCases(assignment, rawCases);
+        }
+        if (body.get("questions") instanceof List<?> rawQuestions) {
+            saveQuestions(assignment, rawQuestions);
+        }
         return toMap(assignment, current);
+    }
+
+    private void saveTestCases(Assignment assignment, List<?> rawCases) {
+        testCaseRepository.deleteByAssignmentId(assignment.getId());
+        int order = 1;
+        for (Object item : rawCases) {
+            if (!(item instanceof Map<?, ?> m)) {
+                continue;
+            }
+            TestCase tc = new TestCase();
+            tc.setAssignment(assignment);
+            tc.setSortOrder(order++);
+            tc.setInputData(m.get("inputData") == null ? "" : String.valueOf(m.get("inputData")));
+            tc.setExpectedOutput(m.get("expectedOutput") == null ? "" : String.valueOf(m.get("expectedOutput")));
+            tc.setScoreWeight(m.get("scoreWeight") == null ? 1.0 : Double.parseDouble(String.valueOf(m.get("scoreWeight"))));
+            tc.setSample(Boolean.parseBoolean(String.valueOf(m.get("sample"))));
+            tc.setTimeLimitMs(m.get("timeLimitMs") == null ? 3000 : Integer.parseInt(String.valueOf(m.get("timeLimitMs"))));
+            testCaseRepository.save(tc);
+        }
+    }
+
+    private void saveQuestions(Assignment assignment, List<?> rawQuestions) {
+        List<AssignmentQuestion> existing = questionRepository.findByAssignmentIdOrderBySortOrderAscIdAsc(assignment.getId());
+        Map<Long, AssignmentQuestion> existingById = new HashMap<>();
+        for (AssignmentQuestion q : existing) {
+            existingById.put(q.getId(), q);
+        }
+        Set<Long> keptIds = new HashSet<>();
+        int order = 1;
+        for (Object item : rawQuestions) {
+            if (!(item instanceof Map<?, ?> m)) {
+                continue;
+            }
+            Long qId = m.get("id") == null || String.valueOf(m.get("id")).isBlank()
+                    ? null : Long.valueOf(String.valueOf(m.get("id")));
+            AssignmentQuestion q = (qId != null && existingById.containsKey(qId))
+                    ? existingById.get(qId) : new AssignmentQuestion();
+            q.setAssignment(assignment);
+            q.setSortOrder(order++);
+            String typeStr = m.get("type") == null ? "SINGLE" : String.valueOf(m.get("type")).trim().toUpperCase();
+            try {
+                q.setType(QuestionType.valueOf(typeStr));
+            } catch (IllegalArgumentException e) {
+                throw new BusinessException("未知题目类型：" + typeStr);
+            }
+            String stem = m.get("stem") == null ? "" : String.valueOf(m.get("stem")).trim();
+            if (stem.isEmpty()) {
+                throw new BusinessException("题目题干不能为空");
+            }
+            q.setStem(stem);
+            if (m.get("options") instanceof List<?> optList) {
+                try {
+                    q.setOptionsJson(objectMapper.writeValueAsString(optList));
+                } catch (Exception e) {
+                    q.setOptionsJson("[]");
+                }
+            } else if (m.get("optionsJson") != null) {
+                q.setOptionsJson(String.valueOf(m.get("optionsJson")));
+            } else {
+                q.setOptionsJson("[]");
+            }
+            q.setCorrectAnswer(m.get("correctAnswer") == null ? "" : String.valueOf(m.get("correctAnswer")).trim());
+            q.setScore(m.get("score") == null ? 20.0 : Double.parseDouble(String.valueOf(m.get("score"))));
+            q.setExplanation(m.get("explanation") == null ? "" : String.valueOf(m.get("explanation")));
+            questionRepository.save(q);
+            keptIds.add(q.getId());
+        }
+        for (AssignmentQuestion old : existing) {
+            if (!keptIds.contains(old.getId())) {
+                questionRepository.delete(old);
+            }
+        }
+    }
+
+    /** 在线运行调试编程题（支持自定义输入或一键运行公开样例） */
+    @Transactional(readOnly = true)
+    public Map<String, Object> runCode(Long assignmentId, String code, String language, String customInput, boolean useSamples) {
+        User current = UserContext.currentUser();
+        Assignment assignment = getRequired(assignmentId);
+        checkVisible(assignment, current);
+        String lang = (language == null || language.isBlank()) ? assignment.getDefaultLanguage() : language;
+
+        if (!useSamples) {
+            CodeJudgeService.RunResult res = codeJudgeService.runOnce(code, lang, customInput == null ? "" : customInput, 3000);
+            return DtoSupport.map(
+                    "mode", "CUSTOM",
+                    "status", res.status(),
+                    "stdout", res.stdout(),
+                    "stderr", res.stderr(),
+                    "durationMs", res.durationMs(),
+                    "exitCode", res.exitCode());
+        }
+
+        List<TestCase> allCases = testCaseRepository.findByAssignmentIdOrderBySortOrderAscIdAsc(assignmentId);
+        List<TestCase> targets = current.getRole() == Role.STUDENT
+                ? allCases.stream().filter(c -> Boolean.TRUE.equals(c.getSample())).toList()
+                : allCases;
+        if (targets.isEmpty()) {
+            CodeJudgeService.RunResult res = codeJudgeService.runOnce(code, lang, customInput == null ? "" : customInput, 3000);
+            return DtoSupport.map(
+                    "mode", "CUSTOM",
+                    "status", res.status(),
+                    "stdout", res.stdout(),
+                    "stderr", res.stderr(),
+                    "durationMs", res.durationMs(),
+                    "exitCode", res.exitCode());
+        }
+        CodeJudgeService.JudgeSummary summary = codeJudgeService.judgeAll(code, lang, targets, assignment.getTotalScore());
+        return DtoSupport.map(
+                "mode", "SAMPLES",
+                "status", summary.status(),
+                "passedCases", summary.passedCases(),
+                "totalCases", summary.totalCases(),
+                "autoScore", summary.autoScore(),
+                "details", summary.details());
+    }
+
+    /** 教师调整标准答案或测试用例后，一键重判该作业下全部提交 */
+    @Transactional
+    public Map<String, Object> regradeAll(Long assignmentId) {
+        Assignment assignment = getRequired(assignmentId);
+        checkOwner(assignment, UserContext.currentUser());
+
+        if (assignment.getType() == AssignmentType.EXERCISE) {
+            int updated = objectiveGradeService.regradeAssignment(assignmentId, assignment.getTotalScore());
+            return DtoSupport.map("updatedCount", updated, "type", "EXERCISE");
+        }
+        if (assignment.getType() == AssignmentType.CODING) {
+            List<TestCase> cases = testCaseRepository.findByAssignmentIdOrderBySortOrderAscIdAsc(assignmentId);
+            if (cases.isEmpty()) {
+                throw new BusinessException("该编程题尚未配置测试用例");
+            }
+            List<Submission> subs = submissionRepository.findByAssignmentIdOrderBySubmitTimeAsc(assignmentId);
+            int updated = 0;
+            for (Submission s : subs) {
+                CodeJudgeService.JudgeSummary summary = codeJudgeService.judgeAll(
+                        s.getContent(), s.getCodeLanguage(), cases, assignment.getTotalScore());
+                s.setJudgeStatus(summary.status());
+                s.setPassedCases(summary.passedCases());
+                s.setTotalCases(summary.totalCases());
+                s.setAutoScore(summary.autoScore());
+                s.setJudgeDetail(summary.detailJson());
+                submissionRepository.save(s);
+                updated++;
+            }
+            return DtoSupport.map("updatedCount", updated, "type", "CODING");
+        }
+        throw new BusinessException("仅编程题与课后习题支持自动重判");
+    }
+
+    /** 一键提醒全部未提交学生 */
+    @Transactional
+    public Map<String, Object> remindNotSubmitted(Long assignmentId) {
+        Assignment assignment = getRequired(assignmentId);
+        checkOwner(assignment, UserContext.currentUser());
+        Set<Long> submittedIds = new HashSet<>();
+        for (Submission s : submissionRepository.findByAssignmentIdOrderBySubmitTimeAsc(assignmentId)) {
+            submittedIds.add(s.getStudent().getId());
+        }
+        List<Long> missingStudentIds = enrollmentRepository
+                .findByTeachingClassIdAndStatus(assignment.getTeachingClass().getId(), EnrollmentStatus.ENROLLED)
+                .stream()
+                .map(e -> e.getStudent().getId())
+                .filter(uid -> !submittedIds.contains(uid))
+                .toList();
+        if (!missingStudentIds.isEmpty()) {
+            notificationService.broadcast(missingStudentIds, "作业提交提醒",
+                    "教师提醒你尽快提交「" + assignment.getTitle() + "」（截止时间：" + DtoSupport.fmt(assignment.getDeadline()) + "）",
+                    "ASSIGNMENT", "/assignments/" + assignment.getId());
+        }
+        return DtoSupport.map("remindedCount", missingStudentIds.size());
     }
 
     private LocalDateTime parseDateTime(String raw) {
@@ -285,6 +537,8 @@ public class AssignmentService {
     public void delete(Long id) {
         Assignment assignment = getRequired(id);
         checkOwner(assignment, UserContext.currentUser());
+        testCaseRepository.deleteByAssignmentId(id);
+        questionRepository.deleteByAssignmentId(id);
         submissionRepository.deleteAll(submissionRepository.findByAssignmentIdOrderBySubmitTimeAsc(id));
         discussionRepository.deleteAll(discussionRepository.findByAssignmentIdOrderByCreatedAtAsc(id));
         assignmentRepository.delete(assignment);
@@ -323,5 +577,27 @@ public class AssignmentService {
         }
         pending.sort(Comparator.comparing(m -> String.valueOf(m.get("deadline"))));
         return Map.of("count", pending.size(), "items", pending.stream().limit(6).toList());
+    }
+
+    private List<String> parseOptions(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<String>>() {});
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    private List<Map<String, Object>> parseJsonList(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<Map<String, Object>>>() {});
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 }

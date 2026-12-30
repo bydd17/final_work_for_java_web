@@ -39,12 +39,12 @@ RUN --mount=type=cache,target=/root/.m2/repository \
     mvn -B -DskipTests package \
     && cp target/*-1.0.0.jar /workspace/app.jar
 
-# ---------- 阶段 3：运行时 ----------
-FROM eclipse-temurin:21-jre-alpine
+# ---------- 阶段 3：运行时（含 JDK 21 与 Python 3，支持容器内编程题在线调试与自动判题） ----------
+FROM eclipse-temurin:21-jdk-alpine
 WORKDIR /app
 
-# 时区，保证 Jackson 输出的时间与演示预期一致
-RUN apk add --no-cache tzdata \
+# 时区 + Python3（用于编程题在线运行与自动判题）
+RUN apk add --no-cache tzdata python3 \
     && cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
     && echo "Asia/Shanghai" > /etc/timezone
 

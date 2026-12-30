@@ -91,7 +91,10 @@ export const assignmentApi = {
   remove: (id) => http.delete(`/assignments/${id}`),
   publish: (id) => http.post(`/assignments/${id}/publish`),
   close: (id) => http.post(`/assignments/${id}/close`),
-  todo: () => http.get('/assignments/todo')
+  todo: () => http.get('/assignments/todo'),
+  runCode: (id, data) => http.post(`/assignments/${id}/run`, data),
+  regrade: (id) => http.post(`/assignments/${id}/regrade`),
+  remindAll: (id) => http.post(`/assignments/${id}/remind-all`)
 }
 
 export const submissionApi = {
@@ -99,8 +102,28 @@ export const submissionApi = {
   mine: () => http.get('/submissions/mine'),
   byAssignment: (id) => http.get(`/submissions/assignment/${id}`),
   detail: (id) => http.get(`/submissions/${id}`),
+  compare: (id) => http.get(`/submissions/${id}/compare`),
   grade: (id, data) => http.post(`/submissions/${id}/grade`, data),
   returnBack: (id, data) => http.post(`/submissions/${id}/return`, data)
+}
+
+export const fileApi = {
+  upload: (file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return http.post('/files/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+  },
+  downloadUrl: (filePath, fileName, inline = false) => {
+    const token = localStorage.getItem('hw_token') || ''
+    const params = new URLSearchParams({ token, inline: String(inline) })
+    if (fileName) params.set('name', fileName)
+    return `/api/files/download/${encodeURIComponent(filePath)}?${params.toString()}`
+  }
+}
+
+export const exportGradesUrl = (teachingClassId) => {
+  const token = localStorage.getItem('hw_token') || ''
+  return `/api/stats/teaching-class/${teachingClassId}/export?token=${encodeURIComponent(token)}`
 }
 
 export const discussionApi = {

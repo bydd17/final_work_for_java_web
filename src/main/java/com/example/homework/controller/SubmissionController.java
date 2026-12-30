@@ -29,7 +29,8 @@ public class SubmissionController {
                 assignmentId,
                 (String) body.get("content"),
                 (String) body.get("codeLanguage"),
-                (String) body.get("fileName")));
+                (String) body.get("fileName"),
+                (String) body.get("filePath")));
     }
 
     @GetMapping("/mine")
@@ -47,6 +48,12 @@ public class SubmissionController {
     @GetMapping("/{id}")
     public ApiResponse detail(@PathVariable Long id) {
         return ApiResponse.ok(submissionService.detail(id));
+    }
+
+    @GetMapping("/{id}/compare")
+    @RequireRole({ADMIN, TEACHER})
+    public ApiResponse compare(@PathVariable Long id) {
+        return ApiResponse.ok(submissionService.compare(id));
     }
 
     @PostMapping("/{id}/grade")

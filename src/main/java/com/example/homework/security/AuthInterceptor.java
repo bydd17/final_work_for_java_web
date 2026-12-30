@@ -35,6 +35,9 @@ public class AuthInterceptor implements HandlerInterceptor {
 
         String header = request.getHeader("Authorization");
         String token = header != null && header.startsWith("Bearer ") ? header.substring(7) : null;
+        if (token == null || token.isBlank()) {
+            token = request.getParameter("token");
+        }
         TokenService.TokenPayload payload = tokenService.parse(token);
         if (payload == null) {
             writeError(response, 401, "未登录或登录状态已失效，请重新登录");

@@ -129,7 +129,7 @@
             <div class="mini-row"><span>作业数</span><span>{{ c.assignmentCount }}</span></div>
             <div class="mini-row"><span>提交率</span><span>{{ c.submitRate }}%</span></div>
             <div class="mini-row"><span>平均分</span><span>{{ c.averageScore }}</span></div>
-            <el-button size="small" text type="primary" @click="router.push('/assignments')">进入课程</el-button>
+            <el-button size="small" text type="primary" @click="router.push({ path: '/assignments', query: { teachingClassId: c.id } })">进入课程</el-button>
           </div>
         </div>
       </div>

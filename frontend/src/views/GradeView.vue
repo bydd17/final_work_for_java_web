@@ -84,6 +84,11 @@
             </template>
           </el-table-column>
           <el-table-column prop="averageScore" label="平均分" width="110" />
+          <el-table-column label="成绩单" width="140" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.id" size="small" text type="primary" @click="exportCsv(row)">导出 CSV</el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </div>
     </template>
@@ -93,7 +98,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import ChartBox from '../components/ChartBox.vue'
-import { statsApi } from '../api'
+import { exportGradesUrl, statsApi } from '../api'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
@@ -109,6 +114,7 @@ function ringBg(score) {
 const classRows = computed(() => {
   if (overview.classStats?.length) return overview.classStats
   return (overview.classRates || []).map((c) => ({
+    id: c.id,
     name: c.courseName,
     clazzName: c.name,
     studentCount: c.studentCount,
@@ -117,6 +123,10 @@ const classRows = computed(() => {
     averageScore: '-'
   }))
 })
+
+function exportCsv(row) {
+  window.open(exportGradesUrl(row.id), '_blank')
+}
 
 const barOption = computed(() => {
   const rows = classRows.value

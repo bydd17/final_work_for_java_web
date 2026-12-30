@@ -116,6 +116,7 @@ const allMenus = [
   { label: '批阅中心', path: '/grading', icon: 'EditPen', roles: ['ADMIN', 'TEACHER'] },
   { label: '我的提交', path: '/submissions', icon: 'Tickets', roles: ['STUDENT'] },
   { label: '成绩分析', path: '/grades', icon: 'TrendCharts', roles: ['ADMIN', 'TEACHER', 'STUDENT'] },
+  { label: '我的课程', path: '/teaching-classes', icon: 'Reading', roles: ['STUDENT'] },
   { label: '教学班', path: '/teaching-classes', icon: 'Reading', roles: ['ADMIN', 'TEACHER'] },
   { label: '课程库', path: '/courses', icon: 'Collection', roles: ['ADMIN'] },
   { label: '专业与班级', path: '/organization', icon: 'School', roles: ['ADMIN'] },

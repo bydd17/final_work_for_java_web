@@ -52,7 +52,7 @@
     <el-drawer v-model="drawer" :title="current?.name + ' · 学生名单'" size="560px">
       <div class="flex-between mb-12">
         <span class="muted">共 {{ students.length }} 名学生</span>
-        <el-button size="small" @click="router.push('/assignments')">查看作业</el-button>
+        <el-button size="small" @click="router.push({ path: '/assignments', query: { teachingClassId: current?.id } })">查看该班作业</el-button>
       </div>
       <el-table :data="students" size="default">
         <el-table-column prop="studentNo" label="学号" width="140" />

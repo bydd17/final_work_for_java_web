@@ -72,4 +72,25 @@ public class AssignmentController {
     public ApiResponse todo() {
         return ApiResponse.ok(assignmentService.todo());
     }
+
+    @PostMapping("/{id}/run")
+    public ApiResponse runCode(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        String code = (String) body.get("code");
+        String language = (String) body.get("language");
+        String stdin = (String) body.get("stdin");
+        boolean useSamples = Boolean.parseBoolean(String.valueOf(body.getOrDefault("useSamples", false)));
+        return ApiResponse.ok(assignmentService.runCode(id, code, language, stdin, useSamples));
+    }
+
+    @PostMapping("/{id}/regrade")
+    @RequireRole({ADMIN, TEACHER})
+    public ApiResponse regrade(@PathVariable Long id) {
+        return ApiResponse.ok(assignmentService.regradeAll(id));
+    }
+
+    @PostMapping("/{id}/remind-all")
+    @RequireRole({ADMIN, TEACHER})
+    public ApiResponse remindAll(@PathVariable Long id) {
+        return ApiResponse.ok(assignmentService.remindNotSubmitted(id));
+    }
 }

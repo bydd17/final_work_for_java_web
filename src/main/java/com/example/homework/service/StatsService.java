@@ -75,6 +75,7 @@ public class StatsService {
                     long submitted = submittedByClass.getOrDefault(tc.getId(), 0L);
                     double rate = expected == 0 ? 0 : Math.round(submitted * 1000.0 / expected) / 10.0;
                     return DtoSupport.map(
+                            "id", tc.getId(),
                             "name", tc.getName(),
                             "courseName", tc.getCourse().getName(),
                             "teacherName", tc.getTeacher().getName(),
@@ -325,5 +326,74 @@ public class StatsService {
                     "color", tc.getCourse().getColor()));
         }
         return result;
+    }
+
+    /** 导出教学班成绩单 CSV（UTF-8 带 BOM，Excel 直接打开无乱码） */
+    @Transactional(readOnly = true)
+    public ExportedCsv exportTeachingClassGrades(Long teachingClassId) {
+        User current = UserContext.currentUser();
+        TeachingClass tc = teachingClassRepository.findById(teachingClassId)
+                .orElseThrow(() -> new com.example.homework.common.BusinessException("教学班不存在"));
+        if (current.getRole() == Role.TEACHER && !tc.getTeacher().getId().equals(current.getId())) {
+            throw new com.example.homework.common.BusinessException(403, "无权导出其他教师的成绩单");
+        }
+        List<Assignment> assignments = assignmentRepository.findByTeachingClassIdOrderByDeadlineDesc(teachingClassId)
+                .stream()
+                .filter(a -> a.getStatus() != AssignmentStatus.DRAFT)
+                .sorted(Comparator.comparing(Assignment::getId))
+                .toList();
+        List<Enrollment> enrollments = enrollmentRepository
+                .findByTeachingClassIdAndStatus(teachingClassId, EnrollmentStatus.ENROLLED);
+        enrollments.sort(Comparator.comparing(e -> e.getStudent().getStudentNo() == null ? "" : e.getStudent().getStudentNo()));
+
+        Map<Long, Map<Long, Submission>> subMatrix = new HashMap<>();
+        for (Assignment a : assignments) {
+            for (Submission s : submissionRepository.findByAssignmentIdOrderBySubmitTimeAsc(a.getId())) {
+                subMatrix.computeIfAbsent(s.getStudent().getId(), k -> new HashMap<>()).put(a.getId(), s);
+            }
+        }
+
+        StringBuilder sb = new StringBuilder("\uFEFF");
+        sb.append("学号,姓名,行政班级,已交次数,应交次数,百分制平均分");
+        for (Assignment a : assignments) {
+            sb.append(',').append(csvEscape(a.getTitle() + "(" + a.getTotalScore().intValue() + "分)"));
+        }
+        sb.append("\r\n");
+
+        for (Enrollment e : enrollments) {
+            User stu = e.getStudent();
+            Map<Long, Submission> rowSubs = subMatrix.getOrDefault(stu.getId(), Map.of());
+            int submittedCount = rowSubs.size();
+            double avg = rowSubs.values().stream()
+                    .filter(s -> s.getScore() != null && s.getAssignment().getTotalScore() != null
+                            && s.getAssignment().getTotalScore() > 0)
+                    .mapToDouble(s -> s.getScore() * 100.0 / s.getAssignment().getTotalScore())
+                    .average().orElse(0.0);
+            sb.append(csvEscape(stu.getStudentNo()))
+                    .append(',').append(csvEscape(stu.getName()))
+                    .append(',').append(csvEscape(stu.getClazz() == null ? "" : stu.getClazz().getName()))
+                    .append(',').append(submittedCount)
+                    .append(',').append(assignments.size())
+                    .append(',').append(Math.round(avg * 10.0) / 10.0);
+            for (Assignment a : assignments) {
+                Submission s = rowSubs.get(a.getId());
+                String cell = s == null ? "未提交" : (s.getScore() == null ? "待批阅" : String.valueOf(s.getScore()));
+                sb.append(',').append(csvEscape(cell));
+            }
+            sb.append("\r\n");
+        }
+        String fileName = tc.getName().replaceAll("[\\\\/:*?\"<>|]", "_") + "_成绩单.csv";
+        return new ExportedCsv(fileName, sb.toString());
+    }
+
+    public record ExportedCsv(String fileName, String content) {}
+
+    private String csvEscape(String value) {
+        if (value == null) return "";
+        String v = value.replace("\"", "\"\"");
+        if (v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r")) {
+            return "\"" + v + "\"";
+        }
+        return v;
     }
 }

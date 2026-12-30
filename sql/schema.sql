@@ -1,6 +1,6 @@
 -- ============================================================
 -- 计算机学科在线作业系统 — 建表脚本（H2 2.5.x）
--- 与 src/main 中的实体定义一致，共 11 张业务表。
+-- 与 src/main 中的实体定义一致，共 13 张业务表。
 -- 使用：先执行本文件，再执行 data.sql 导入测试数据。
 -- ============================================================
 
@@ -79,7 +79,33 @@ CREATE TABLE t_assignment (
   status VARCHAR(16) NOT NULL DEFAULT 'DRAFT',
   teaching_class_id BIGINT NOT NULL,
   teacher_id BIGINT,
-  created_at TIMESTAMP
+  created_at TIMESTAMP,
+  starter_code CLOB,
+  default_language VARCHAR(32) DEFAULT 'java',
+  show_answer_after_submit BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE t_test_case (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  assignment_id BIGINT NOT NULL,
+  sort_order INT DEFAULT 1,
+  input_data CLOB,
+  expected_output CLOB,
+  score_weight DOUBLE DEFAULT 1.0,
+  sample BOOLEAN DEFAULT FALSE,
+  time_limit_ms INT DEFAULT 3000
+);
+
+CREATE TABLE t_assignment_question (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  assignment_id BIGINT NOT NULL,
+  sort_order INT DEFAULT 1,
+  type VARCHAR(16) NOT NULL DEFAULT 'SINGLE',
+  stem CLOB,
+  options_json CLOB,
+  correct_answer VARCHAR(512),
+  score DOUBLE DEFAULT 20.0,
+  explanation CLOB
 );
 
 CREATE TABLE t_submission (
@@ -89,6 +115,7 @@ CREATE TABLE t_submission (
   content CLOB,
   code_language VARCHAR(32),
   file_name VARCHAR(128),
+  file_path VARCHAR(256),
   submit_count INT NOT NULL DEFAULT 1,
   submit_time TIMESTAMP,
   late BOOLEAN DEFAULT FALSE,
@@ -97,7 +124,14 @@ CREATE TABLE t_submission (
   comment CLOB,
   graded_time TIMESTAMP,
   grader_id BIGINT,
-  similarity DOUBLE
+  similarity DOUBLE,
+  matched_submission_id BIGINT,
+  matched_student_name VARCHAR(64),
+  judge_status VARCHAR(32),
+  passed_cases INT,
+  total_cases INT,
+  auto_score DOUBLE,
+  judge_detail CLOB
 );
 
 CREATE TABLE t_discussion (
@@ -140,6 +174,8 @@ ALTER TABLE t_enrollment     ADD CONSTRAINT fk_enroll_tc       FOREIGN KEY (teac
 ALTER TABLE t_enrollment     ADD CONSTRAINT fk_enroll_student  FOREIGN KEY (student_id) REFERENCES t_user (id);
 ALTER TABLE t_assignment     ADD CONSTRAINT fk_assign_tc       FOREIGN KEY (teaching_class_id) REFERENCES t_teaching_class (id);
 ALTER TABLE t_assignment     ADD CONSTRAINT fk_assign_teacher  FOREIGN KEY (teacher_id) REFERENCES t_user (id);
+ALTER TABLE t_test_case      ADD CONSTRAINT fk_tc_assignment   FOREIGN KEY (assignment_id) REFERENCES t_assignment (id);
+ALTER TABLE t_assignment_question ADD CONSTRAINT fk_q_assignment FOREIGN KEY (assignment_id) REFERENCES t_assignment (id);
 ALTER TABLE t_submission     ADD CONSTRAINT fk_sub_assignment  FOREIGN KEY (assignment_id) REFERENCES t_assignment (id);
 ALTER TABLE t_submission     ADD CONSTRAINT fk_sub_student     FOREIGN KEY (student_id) REFERENCES t_user (id);
 ALTER TABLE t_submission     ADD CONSTRAINT fk_sub_grader      FOREIGN KEY (grader_id) REFERENCES t_user (id);
